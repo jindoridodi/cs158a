@@ -184,7 +184,50 @@ _TODO: each flow's throughput share and Jain's index for each buffer size._
 
 ## E5. Random (non-congestion) loss
 
-_TODO: throughput vs p on log–log axes, with the Mathis curve (MSS = 1448 B, RTT = measured mean, capped at C)._
+E5 used the validated topology with `C = 50 Mbps`, `RTT_min ≈ 20 ms`, and
+`B = 1 × BDP`. Random loss was applied only to data packets leaving `s1`
+toward `s2`. The runner completed five 60-second trials for each of Reno,
+CUBIC, and BBR at each loss setting, for 75 trials total. The percentage
+passed to `--loss` was converted to probability with `p = loss / 100`.
+
+The analysis takes steady-state throughput from the iperf3 intervals beginning
+at 5 seconds. It takes MSS and smoothed RTT from the parsed data-socket
+`ss -tin` samples for each trial. The Mathis prediction is
+
+```text
+x ≈ (MSS / RTT) × sqrt(3 / (2p))
+```
+
+with RTT in seconds, converted to Mbps and capped at the 50 Mbps bottleneck
+capacity. The figure shows five-trial standard-deviation error bars:
+
+![E5 throughput under random packet loss](plots/e5_throughput.png)
+
+| Loss (%) | p | Reno (Mbps) | CUBIC (Mbps) | BBR (Mbps) | Mathis (Mbps) |
+|---:|---:|---:|---:|---:|---:|
+| 0.01 | 0.0001 | 45.15 ± 0.48 | 47.20 ± 0.22 | 46.83 ± 0.07 | 50.00 |
+| 0.1 | 0.001 | 22.09 ± 0.69 | 20.30 ± 1.92 | 46.99 ± 0.14 | 21.92 |
+| 0.5 | 0.005 | 9.93 ± 0.41 | 8.73 ± 0.37 | 46.83 ± 0.06 | 9.65 |
+| 1 | 0.01 | 6.59 ± 0.30 | 5.92 ± 0.14 | 46.61 ± 0.05 | 6.69 |
+| 2 | 0.02 | 4.48 ± 0.13 | 3.84 ± 0.08 | 46.13 ± 0.16 | 4.61 |
+
+Reno agrees closely with Mathis once random loss, rather than link capacity,
+limits the flow: the measured Reno values at `p = 0.001` through `0.02` are
+within about 3% of the prediction. At `p = 0.0001`, Mathis is above the link
+capacity, so the capped prediction is 50 Mbps while Reno remains below it due
+to congestion-window dynamics and the finite loss sample. CUBIC follows the
+same sharp loss-sensitive trend and is slightly below Reno at every tested
+loss rate. BBR is comparatively insensitive to random loss and remains near
+the bottleneck goodput, although its retransmission count increases markedly
+at the higher loss rates. This difference is consistent with Reno and CUBIC
+treating loss as a congestion signal, while BBR primarily estimates delivery
+rate and propagation RTT.
+
+Regenerate the E5 analysis and plot from the project root with:
+
+```bash
+python3 -m analysis.e5
+```
 
 ## E6. Our own experiment
 

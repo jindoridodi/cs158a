@@ -1,6 +1,6 @@
 # E5: Random non-congestion loss and the Mathis model
 
-Status: open
+Status: complete
 
 ## Goal
 
@@ -37,3 +37,13 @@ sudo python3 run_experiments.py --exp e5 --trials 5
 - The analysis converts loss percent to probability, uses measured MSS and RTT, and caps the model at C.
 - The plot uses log-log axes, labels axes with units, and shows multi-trial error bars.
 - The report compares Reno with Mathis most directly and explains why results differ, including link-capacity limitation at the smallest loss probability where relevant.
+
+## Comments
+
+Completed on 2026-12-05. All 75 expected trial pairs are present under
+`data/e5/` and parse successfully with `utils/parser.py`. Added
+`analysis/e5.py`, generated `plots/e5_throughput.png`, and replaced the E5
+README TODO with the method, five-trial results, Mathis comparison, and
+interpretation. The measured Reno throughput tracks the capped Mathis model
+closely for `p >= 0.001`; BBR remains near bottleneck goodput as random loss
+increases.
