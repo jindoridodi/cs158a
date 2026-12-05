@@ -1,6 +1,6 @@
 # E4: BBR versus CUBIC across buffer sizes
 
-Status: open
+Status: complete
 
 ## Goal
 
@@ -31,8 +31,8 @@ sudo python3 run_experiments.py --exp e4 --trials 5
 
 ## Acceptance criteria
 
-- All 15 expected paired trials (30 flow outputs) are present and valid under `data/e4/`.
-- snd0 uses BBR and snd1 uses CUBIC in each trial.
-- Shares and fairness are calculated from the same trial's steady-state throughputs.
-- Plot axes include units; multi-trial summaries show error bars.
-- The report explains the observed buffer-dependent behavior and any deviation from expectations.
+- [x] All 15 expected paired trials (30 flow outputs and 30 sampler files) are present and valid under `data/e4/`.
+- [x] snd0 uses BBR and snd1 uses CUBIC in each trial.
+- [x] Shares and fairness are calculated from the same trial's steady-state throughputs.
+- [x] Plot axes include units; five-trial summaries show error bars.
+- [x] The report explains the observed buffer-dependent behavior and any deviation from expectations.

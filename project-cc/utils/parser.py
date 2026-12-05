@@ -151,6 +151,7 @@ def parse_iperf_json(filepath, warmup_s=5.0):
     """Parse one iperf3 -J log.
 
     Returns a dict:
+        start_ts    iperf3 test-start epoch time in seconds (None if absent)
         t            list of interval start times, s
         t_end        list of interval end times, s
         mbps         list of per-interval throughput, Mbps
@@ -183,8 +184,15 @@ def parse_iperf_json(filepath, warmup_s=5.0):
         raise ValueError(f'{filepath}: no intervals start at >= {warmup_s} s')
 
     end = d.get('end', {})
+    stamp = d.get('start', {}).get('timestamp', {})
+    start_ts = stamp.get('timemillisecs')
+    if start_ts is not None:
+        start_ts = float(start_ts) / 1000
+    elif stamp.get('timesecs') is not None:
+        start_ts = float(stamp['timesecs'])
     return dict(
         t=t, t_end=t_end, mbps=mbps,
+        start_ts=start_ts,
         x=statistics.fmean(steady),
         retransmits=end.get('sum_sent', {}).get('retransmits'),
         rcv_mbps=end.get('sum_received', {}).get('bits_per_second', 0) / 1e6,

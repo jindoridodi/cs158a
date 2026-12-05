@@ -47,15 +47,16 @@ Last updated: 2026-12-05
 **Experiments**
 - [ ] E1: single flow, cwnd(t)
 - [ ] E2: vary B / BDP ∈ {0.1, 1, 4}
-- [ ] E3: two flows, same algorithm, RTT 20 vs 80 ms
-- [ ] E4: BBR vs CUBIC across buffer sizes
+- [x] E3: two flows, same algorithm, RTT 20 vs 80 ms
+- [x] E4: BBR vs CUBIC across buffer sizes
 - [ ] E5: random loss vs Mathis model
 - [ ] E6: own experiment (hypothesis not chosen yet)
 - [ ] E7: extension (optional)
 
 **Analysis**
-- [ ] `analysis/e1.py` … `analysis/e6.py` plotting scripts
-- [ ] Report write-up
+- [ ] `analysis/e1.py`, `e2.py`, `e5.py`, and `e6.py` plotting scripts
+- [x] `analysis/e3.py` and `e4.py` plots and analyses
+- [ ] Report write-up for E1, E2, E5, and E6 remains
 
 ## Project Layout
 
@@ -176,11 +177,47 @@ _TODO: queueing delay (measured rtt − RTT_min vs predicted peak buf × RTT_min
 
 ## E3. Two flows, same algorithm, different RTTs
 
-_TODO: throughput ratio x₀/x₁ vs measured RTT ratio RTT₁/RTT₀ (linear and squared model), and Jain's index over a sliding 5 s window vs time._
+Five 60-second trials were collected for each same-algorithm pair with `--delay 10ms --delay1 40ms --buf 1`. The runner launched both flows together. Throughput is the mean of iperf3 intervals starting at or after 5 seconds. RTT is the mean `ss` RTT over each trial. Values below are mean ± sample standard deviation across five trials.
+
+| Algorithm | Mean RTT snd0 (ms) | Mean RTT snd1 (ms) | Throughput snd0 / snd1 (Mbps) | RTT ratio RTT₁/RTT₀ | Throughput ratio x₀/x₁ | Final-window Jain index |
+|---|---:|---:|---:|---:|---:|---:|
+| Reno | 29.72 ± 0.32 | 90.24 ± 0.40 | 37.62 ± 1.14 / 8.53 ± 1.38 | 3.037 ± 0.029 | 4.532 ± 0.928 | 0.756 ± 0.096 |
+| CUBIC | 31.83 ± 0.83 | 92.47 ± 0.51 | 37.00 ± 2.01 / 9.37 ± 2.01 | 2.906 ± 0.061 | 4.152 ± 1.233 | 0.704 ± 0.024 |
+| BBR | 39.27 ± 0.33 | 100.28 ± 1.28 | 23.36 ± 0.44 / 21.33 ± 1.31 | 2.554 ± 0.016 | 1.098 ± 0.071 | 0.985 ± 0.014 |
+
+RTT ratios are below the configured propagation ratio of 4 because queueing adds delay to both flows. Reno and CUBIC give the 20 ms propagation flow about 4.5× and 4.2× the throughput, respectively. Those ratios are above the linear model's measured-RTT prediction, but much closer to it than to the squared prediction (about 9.2 for Reno and 8.4 for CUBIC). The simple model does not capture the loss and congestion-window cycles of these finite drop-tail trials. BBR's throughput is nearly even despite its measured RTT ratio of 2.55; its final five-second Jain index is 0.985. BBR also averaged about 12,589 and 11,226 retransmissions on snd0 and snd1, respectively, so throughput fairness alone does not describe the loss cost.
+
+For the Jain time series, each pair's iperf intervals were aligned by their absolute start timestamps, overlap-weighted into common 0.5-second bins after warm-up, and evaluated over rolling windows of ten bins (5 seconds). Error bars show mean ± sample standard deviation across the five trials.
+
+![E3 throughput ratio against measured RTT ratio, with linear and squared model curves](plots/e3_rtt_throughput_ratio.png)
+
+![E3 Jain fairness over time using sliding five-second windows](plots/e3_jains_fairness.png)
+
+Regenerate the plots from `project-cc/` with:
+
+```bash
+python3 -m analysis.e3
+```
 
 ## E4. BBR vs CUBIC
 
-_TODO: each flow's throughput share and Jain's index for each buffer size._
+Five 60-second paired trials were collected at each buffer size with BBR on snd0 and CUBIC on snd1. Throughput is the mean of iperf3 intervals starting at or after 5 seconds. Shares and Jain's index were calculated per trial from those two steady-state throughputs. Values are mean ± sample standard deviation across five trials.
+
+| Buffer (BDP) | BBR share | CUBIC share | Jain's fairness index |
+|---:|---:|---:|---:|
+| 0.1 | 0.972 ± 0.003 | 0.028 ± 0.003 | 0.529 ± 0.003 |
+| 1 | 0.913 ± 0.007 | 0.087 ± 0.007 | 0.594 ± 0.008 |
+| 4 | 0.433 ± 0.054 | 0.567 ± 0.054 | 0.974 ± 0.023 |
+
+BBR took nearly all throughput with shallow and standard buffers. At 4 × BDP, CUBIC's mean share rose to 56.7%, a modest lead, and fairness increased to 0.974. This matches the predicted direction for deep buffers. The measurements show that the buffer setting changes the share under this topology and kernel; E4 measures throughput share and fairness, not queue occupancy, so it does not isolate the queue dynamics causing the shift.
+
+![E4 BBR and CUBIC throughput shares and Jain fairness across bottleneck buffer sizes](plots/e4_buffer_shares_fairness.png)
+
+Regenerate the plot from `project-cc/` with:
+
+```bash
+python3 -m analysis.e4
+```
 
 ## E5. Random (non-congestion) loss
 
