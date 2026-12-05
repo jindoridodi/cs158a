@@ -1,0 +1,21 @@
+e1: 15 trials, ~17 min
+
+=== e1 [b1] {'bw': 50, 'delay': '10ms', 'delay1': None, 'buf': 1, 'loss': 0}
+*** RTT_min = 20 ms, BDP = 125000 B = 83 pkts, B = 1 x BDP = 83 pkts
+[1/15] e1_b1_reno_t1 ... ok  x = 47.7 Mbps
+[2/15] e1_b1_reno_t2 ... ok  x = 47.7 Mbps
+[3/15] e1_b1_reno_t3 ... ok  x = 46.4 Mbps
+[4/15] e1_b1_reno_t4 ... ok  x = 47.1 Mbps
+[5/15] e1_b1_reno_t5 ... ok  x = 47.7 Mbps
+[6/15] e1_b1_cubic_t1 ... ok  x = 47.8 Mbps
+[7/15] e1_b1_cubic_t2 ... ok  x = 47.7 Mbps
+[8/15] e1_b1_cubic_t3 ... ok  x = 47.6 Mbps
+[9/15] e1_b1_cubic_t4 ... ok  x = 47.5 Mbps
+[10/15] e1_b1_cubic_t5 ... ok  x = 47.7 Mbps
+[11/15] e1_b1_bbr_t1 ... ok  x = 46.7 Mbps
+[12/15] e1_b1_bbr_t2 ... ok  x = 46.7 Mbps
+[13/15] e1_b1_bbr_t3 ... ok  x = 46.6 Mbps
+[14/15] e1_b1_bbr_t4 ... ok  x = 46.7 Mbps
+[15/15] e1_b1_bbr_t5 ... ok  x = 46.8 Mbps
+
+Finished e1: 15/15 trials ok. Data in /home/ubuntu/project-cc/data/e1/
