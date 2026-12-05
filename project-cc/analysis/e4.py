@@ -10,7 +10,7 @@ BUFFERS = (0.1, 1, 4)
 
 
 def main():
-    results = {}
+    results, summaries = {}, {}
     for buf in BUFFERS:
         setting = f'b{buf:g}'
         results[buf] = []
@@ -21,23 +21,22 @@ def main():
             results[buf].append(dict(bbr=bbr / total, cubic=cubic / total,
                                      jain=jain(bbr, cubic)))
         rows = results[buf]
+        summaries[buf] = {key: mean_std(row[key] for row in rows)
+                           for key in ('bbr', 'cubic', 'jain')}
         print(f'E4 buffer {buf:g} BDP: '
-              f'BBR share {mean_std(r["bbr"] for r in rows)[0]:.3f} ± '
-              f'{mean_std(r["bbr"] for r in rows)[1]:.3f}; '
-              f'CUBIC share {mean_std(r["cubic"] for r in rows)[0]:.3f} ± '
-              f'{mean_std(r["cubic"] for r in rows)[1]:.3f}; '
-              f'Jain {mean_std(r["jain"] for r in rows)[0]:.3f} ± '
-              f'{mean_std(r["jain"] for r in rows)[1]:.3f}')
+              f'BBR share {summaries[buf]["bbr"][0]:.3f} ± {summaries[buf]["bbr"][1]:.3f}; '
+              f'CUBIC share {summaries[buf]["cubic"][0]:.3f} ± {summaries[buf]["cubic"][1]:.3f}; '
+              f'Jain {summaries[buf]["jain"][0]:.3f} ± {summaries[buf]["jain"][1]:.3f}')
 
     colors = {'bbr': 'tab:blue', 'cubic': 'tab:orange', 'jain': 'tab:green'}
     fig, (share_ax, jain_ax) = plt.subplots(1, 2, figsize=(10, 4.8), layout='constrained')
     for key, label in (('bbr', 'BBR (snd0)'), ('cubic', 'CUBIC (snd1)')):
-        means = [mean_std(r[key] for r in results[b])[0] for b in BUFFERS]
-        stds = [mean_std(r[key] for r in results[b])[1] for b in BUFFERS]
+        means = [summaries[b][key][0] for b in BUFFERS]
+        stds = [summaries[b][key][1] for b in BUFFERS]
         share_ax.errorbar(BUFFERS, means, yerr=stds, marker='o', capsize=4,
                           color=colors[key], label=f'{label}, mean ± SD (n=5)')
-    means = [mean_std(r['jain'] for r in results[b])[0] for b in BUFFERS]
-    stds = [mean_std(r['jain'] for r in results[b])[1] for b in BUFFERS]
+    means = [summaries[b]['jain'][0] for b in BUFFERS]
+    stds = [summaries[b]['jain'][1] for b in BUFFERS]
     jain_ax.errorbar(BUFFERS, means, yerr=stds, marker='o', capsize=4,
                      color=colors['jain'], label='Mean ± SD (n=5)')
     share_ax.set(xlabel='Bottleneck buffer (BDP)', ylabel='Throughput share (fraction)',

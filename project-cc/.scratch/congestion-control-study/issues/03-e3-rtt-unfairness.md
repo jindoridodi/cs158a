@@ -1,6 +1,6 @@
 # E3: Same algorithm with different RTTs
 
-Status: complete
+State: complete
 
 ## Goal
 

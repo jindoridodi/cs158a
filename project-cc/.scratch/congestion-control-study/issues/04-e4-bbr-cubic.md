@@ -1,6 +1,6 @@
 # E4: BBR versus CUBIC across buffer sizes
 
-Status: complete
+State: complete
 
 ## Goal
 
