@@ -1,10 +1,10 @@
 # TCP Congestion Control Study: Assignment Plan
 
-Status: ready-for-agent
+State: complete
 
 ## Problem Statement
 
-The assignment requires six congestion-control experiments, analysis plots, and a README report. The groundwork, topology, runner, parsers, validation, and E1–E6 results are in place. The remaining work is the final report and submission review.
+The assignment requires six congestion-control experiments, analysis plots, and a README report. The groundwork, topology, runner, parsers, validation, E1–E6 results, and final report/submission review are complete.
 
 ## Solution
 
@@ -27,7 +27,7 @@ Use this spec as the assignment-level index and source of shared completion requ
 
 - E1–E5 have experiment-level tickets with raw-data, analysis, plotting, and README deliverables; all five are complete.
 - E6's design, run, analysis, plots, and README section are already complete and are documented in `e6-spec.md`.
-- Final report integration is ready now that E2 is complete. The project must not be described as fully assignment-complete until the final checklist is complete.
+- Final report integration and the public submission URL check are complete. E7 is optional and is not part of required assignment completion.
 - The existing environment and validation work is treated as complete and is not recreated as a task.
 - E7 is optional and excluded from the required work plan.
 
@@ -46,4 +46,4 @@ Use this spec as the assignment-level index and source of shared completion requ
 
 ## Further Notes
 
-The assignment handout is kept in the project folder for reference. E1–E6 results are present. Final report/submission review remains before the deliverable is complete. E7 is optional.
+The assignment handout is kept in the project folder for reference. E1–E6 results and the final report are complete. The configured GitHub project URL is publicly reachable. E7 is optional.
