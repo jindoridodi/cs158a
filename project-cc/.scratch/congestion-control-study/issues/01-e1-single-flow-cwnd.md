@@ -1,6 +1,6 @@
 # E1: Single-flow congestion window over time
 
-Status: resolved
+State: complete
 
 ## Goal
 
@@ -29,7 +29,7 @@ sudo python3 run_experiments.py --exp e1 --trials 5
 
 ## Acceptance criteria
 
-- All 15 expected trials have valid raw sampler and iperf3 files under `data/e1/`.
-- The analysis uses sampler timestamps relative to the first timestamp and the data socket selected by the existing parser.
-- Plot axes include units, the three algorithms are identifiable, representative `cwnd(t)` shapes are clearly visible alongside model comparisons, and multi-trial summary metrics show five-trial error bars (`mean ± std`).
-- The report describes observed behavior and explains deviations by identifying an assumption or emulation artifact; it does not conclude only that a model is wrong.
+- [x] All 15 expected trials have valid raw sampler and iperf3 files under `data/e1/`.
+- [x] The analysis uses sampler timestamps relative to the first timestamp and the data socket selected by the existing parser.
+- [x] Plot axes include units, the three algorithms are identifiable, representative `cwnd(t)` shapes are clearly visible alongside model comparisons, and multi-trial summary metrics show five-trial error bars (`mean ± std`).
+- [x] The report describes observed behavior and explains deviations by identifying an assumption or emulation artifact; it does not conclude only that a model is wrong.
