@@ -2,6 +2,8 @@
 
 We measure how Reno, CUBIC and BBR behave on an emulated dumbbell network in Mininet, then compare the measurements against the models from lecture.
 
+**Submission URL:** [TCP congestion-control project](https://github.com/jindoridodi/cs158a/tree/congestion-control-integration/project-cc) (publicly reachable).
+
 ```
 snd0 ─[delay d ]─┐                                         ┌─ rcv0  (10.0.0.101)
 (10.0.0.1)       ├─ s1 ──[ bottleneck: C, buffer B ]── s2 ─┤
@@ -36,7 +38,7 @@ Last updated: 2026-12-05
 - [x] Project layout (`data/e1`–`e6`, `analysis/`, `plots/`, `utils/`)
 - [x] `dumbbell.py`: template TODOs completed (bottleneck link, access links with delay, BDP→packet buffer conversion)
 - [x] `utils/parser.py`: `ss -tin` parser (keeps the data socket, the one with the largest `bytes_acked`) and iperf3 JSON parser (steady-state x skips intervals that start before 5 s)
-- [x] `run_experiments.py`: automated runner for Validation and E1–E5 (naming convention, two-flow support, `--resume`, cleanup on Ctrl-C)
+- [x] `run_experiments.py`: automated runner for Validation and E1–E5 (naming convention, two-flow support, `--resume`, cleanup on Ctrl-C); E6 uses `run_e6.py`
 - [x] Checked offline: parser tested on synthetic `ss`/iperf3 output; topology and buffer math tested against stubbed Mininet (B = 83 packets at the defaults)
 - [x] Tested in the VM (2026-12-05). Results are in the Validation section.
   - E3/E5 qdiscs: loss only on `s1-eth1`, 40 ms delay on `snd1-eth0`, offloads off, metrics cache off.
