@@ -1,6 +1,6 @@
 # E5: Random non-congestion loss and the Mathis model
 
-Status: complete
+State: complete
 
 ## Goal
 
@@ -33,10 +33,10 @@ sudo python3 run_experiments.py --exp e5 --trials 5
 
 ## Acceptance criteria
 
-- All 75 expected trials have valid raw sampler and iperf3 files under `data/e5/`.
-- The analysis converts loss percent to probability, uses measured MSS and RTT, and caps the model at C.
-- The plot uses log-log axes, labels axes with units, and shows multi-trial error bars.
-- The report compares Reno with Mathis most directly and explains why results differ, including link-capacity limitation at the smallest loss probability where relevant.
+- [x] All 75 expected trials have valid raw sampler and iperf3 files under `data/e5/`.
+- [x] The analysis converts loss percent to probability, uses measured MSS and RTT, and caps the model at C.
+- [x] The plot uses log-log axes, labels axes with units, and shows multi-trial error bars.
+- [x] The report compares Reno with Mathis most directly and explains why results differ, including link-capacity limitation at the smallest loss probability where relevant.
 
 ## Comments
 
