@@ -1,6 +1,6 @@
 # E3: Same algorithm with different RTTs
 
-Status: open
+State: complete
 
 ## Goal
 
@@ -33,8 +33,8 @@ sudo python3 run_experiments.py --exp e3 --trials 5
 
 ## Acceptance criteria
 
-- All 15 expected paired trials (30 flow outputs) are present and valid under `data/e3/`.
-- Both flows start together, and every paired observation uses the corresponding snd0 and snd1 files from the same trial.
-- The analysis uses measured RTTs and correctly aligns interval data for the sliding fairness calculation.
-- Plot axes include units; multi-trial summaries show error bars.
-- The report compares the measured ratios to the stated models and explains deviations rather than dismissing the models.
+- [x] All 15 expected paired trials (30 flow outputs and 30 sampler files) are present and valid under `data/e3/`.
+- [x] Both flows start together, and every paired observation uses the corresponding snd0 and snd1 files from the same trial.
+- [x] The analysis uses measured RTTs and aligns intervals by absolute start time for the sliding fairness calculation.
+- [x] Plot axes include units; five-trial summaries show error bars.
+- [x] The report compares the measured ratios to the stated models and explains deviations rather than dismissing the models.
