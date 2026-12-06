@@ -46,7 +46,7 @@ Last updated: 2026-12-05
 
 **Experiments**
 - [x] E1: single flow, cwnd(t)
-- [ ] E2: vary B / BDP ∈ {0.1, 1, 4}
+- [x] E2: vary B / BDP ∈ {0.1, 1, 4}
 - [x] E3: two flows, same algorithm, RTT 20 vs 80 ms
 - [x] E4: BBR vs CUBIC across buffer sizes
 - [x] E5: random loss vs Mathis model
@@ -54,9 +54,8 @@ Last updated: 2026-12-05
 - [ ] E7: extension (optional)
 
 **Analysis**
-- [x] `analysis/e1.py`, `e3.py`, `e4.py`, `e5.py`, and `e6.py` analyses and plots
-- [ ] `analysis/e2.py` analysis and plots
-- [ ] Report write-up for E2 remains
+- [x] `analysis/e1.py`–`e6.py` analyses and plots
+- [x] E2 report write-up
 
 ## Project Layout
 
@@ -147,12 +146,12 @@ Things you may see that are harmless:
 python3 utils/parser.py data/e1/e1_b1_reno_t1_ss.txt data/e1/e1_b1_reno_t1.json
 ```
 
-**Regenerate plots** (run from `project-cc/`; figures and `eN_summary.md` tables go to `plots/`)
+**Regenerate plots** (run from `project-cc/`; figures go to `plots/`, and the analyses print their summary tables)
 ```bash
-python3 -m analysis.e1
-python3 -m analysis.e2   # E3–E6 scripts to come
+python3 -m analysis.e1  # repeat with e2, e3, e4, e5, or e6
+python3 -m analysis.e2
 ```
-The scripts need matplotlib and numpy. The VM has them from the setup step. On a Mac, use a venv: `python3 -m venv .venv && .venv/bin/pip install matplotlib numpy`, then run `.venv/bin/python -m analysis.e1`. Don't plot inside the VM while an experiment is running: it competes for the same CPU.
+The scripts use matplotlib; some also use numpy. The VM has both from the setup step. On a Mac, use a venv: `python3 -m venv .venv && .venv/bin/pip install matplotlib numpy`, then run `.venv/bin/python -m analysis.eN` with `eN` replaced by the experiment number. Don't plot inside the VM while an experiment is running: it competes for the same CPU.
 
 ## Validation
 
@@ -239,7 +238,60 @@ All values are mean ± std over 5 trials. A loss event is a cwnd drop of ≥ 15 
 
 ## E2. Vary B / BDP
 
-_TODO: queueing delay (measured rtt − RTT_min vs predicted peak buf × RTT_min) and utilization U = x / C for buf ∈ {0.1, 1, 4}, with error bars over 5 trials._
+E2 collected five 60-second trials for each buffer and algorithm (45 trials in
+total) using `--bw 50 --delay 10ms --loss 0`. Queueing delay is the mean of
+the steady-state `ss` RTT samples from 5 to 59.5 seconds minus the measured
+validation `RTT_min = 20.0 ms`. Link utilization is each trial's steady-state
+iperf3 throughput divided by the configured bottleneck capacity, `C = 50
+Mbps`. Values are mean ± sample standard deviation across five trials.
+
+The predicted peak queueing delay is `B/C = buffer × RTT_min`: 2, 20, and
+80 ms for buffers of 0.1, 1, and 4 BDP. These are full-queue peak estimates;
+the measured values below average RTT over the queue's operating cycle and
+are not expected to equal the peak.
+
+| Buffer (BDP) | Algorithm | Mean queueing delay (ms) | Link utilization (%) | Predicted peak (ms) |
+|---:|---|---:|---:|---:|
+| 0.1 | Reno | 0.74 ± 0.17 | 50.5 ± 5.0 | 2 |
+| 0.1 | CUBIC | 0.50 ± 0.02 | 65.4 ± 2.8 | 2 |
+| 0.1 | BBR | 0.87 ± 0.05 | 92.0 ± 0.4 | 2 |
+| 1 | Reno | 10.42 ± 0.33 | 94.4 ± 0.5 | 20 |
+| 1 | CUBIC | 13.36 ± 0.82 | 94.9 ± 0.2 | 20 |
+| 1 | BBR | 11.32 ± 1.81 | 90.4 ± 1.1 | 20 |
+| 4 | Reno | 56.82 ± 3.34 | 88.3 ± 10.5 | 80 |
+| 4 | CUBIC | 64.69 ± 2.36 | 88.5 ± 4.0 | 80 |
+| 4 | BBR | 15.17 ± 3.41 | 88.0 ± 0.6 | 80 |
+
+With a 0.1-BDP queue, Reno and CUBIC use only about half to two-thirds of
+the link, while BBR reaches 92% utilization with similarly low average delay.
+At 1 BDP, Reno and CUBIC utilization rises to about 94–95%, with 10–13 ms
+mean queueing delay. Raising the buffer to 4 BDP does not improve utilization:
+all three algorithms average about 88%, while Reno and CUBIC queueing delay
+rises to 57–65 ms. BBR's mean queueing delay stays near 15 ms. Reno's 4-BDP
+utilization varies more across trials (10.5 percentage points SD); one trial
+measured 34.76 Mbps while the other four were between 45.64 and 47.02 Mbps.
+The peak estimate therefore describes the delay if the queue fills, not the
+average delay or a guarantee of higher throughput. These results show the
+buffer trade-off directly: a very shallow queue keeps delay down but can
+underutilize loss-based flows, while a much deeper queue adds delay without
+increasing measured link use.
+
+![E2 queueing delay and link utilization by buffer size, with five-trial standard-deviation error bars](plots/e2_buffer_delay_utilization.png)
+
+The runner command used to collect the five-trial sweep in the Linux VM is:
+
+```bash
+sudo python3 run_experiments.py --exp e2 --trials 5
+```
+
+Raw sampler and iperf3 files are in [`data/e2/`](data/e2/), with the VM CPU
+log in `data/e2/cpu_mpstat.txt`. Kernel CPU load per core (`%sys + %irq +
+%soft`) averaged 9.9%, reached a 19.6% p99, and peaked at 28.1%; no core came
+near saturation. Regenerate the table and plot from the project root with:
+
+```bash
+python3 -m analysis.e2
+```
 
 ## E3. Two flows, same algorithm, different RTTs
 

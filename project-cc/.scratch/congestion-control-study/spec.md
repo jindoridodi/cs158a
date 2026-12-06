@@ -4,7 +4,7 @@ Status: ready-for-agent
 
 ## Problem Statement
 
-The assignment requires six congestion-control experiments, analysis plots, and a README report. The groundwork, topology, runner, parsers, and validation are in place. E1 and E3–E6 have results; E2 data, analysis, plots, and report remain, followed by final report/submission review.
+The assignment requires six congestion-control experiments, analysis plots, and a README report. The groundwork, topology, runner, parsers, validation, and E1–E6 results are in place. The remaining work is the final report and submission review.
 
 ## Solution
 
@@ -25,9 +25,9 @@ Use this spec as the assignment-level index and source of shared completion requ
 
 ## Implementation Decisions
 
-- E1–E5 have experiment-level tickets with raw-data, analysis, plotting, and README deliverables; E2 remains outstanding.
+- E1–E5 have experiment-level tickets with raw-data, analysis, plotting, and README deliverables; all five are complete.
 - E6's design, run, analysis, plots, and README section are already complete and are documented in `e6-spec.md`.
-- Final report integration is blocked by E2. The project must not be described as fully assignment-complete until E2 and the final checklist are complete.
+- Final report integration is ready now that E2 is complete. The project must not be described as fully assignment-complete until the final checklist is complete.
 - The existing environment and validation work is treated as complete and is not recreated as a task.
 - E7 is optional and excluded from the required work plan.
 
@@ -46,4 +46,4 @@ Use this spec as the assignment-level index and source of shared completion requ
 
 ## Further Notes
 
-The assignment handout is kept in the project folder for reference. E1 and E3–E6 results are present. E2 and final report/submission review remain before the deliverable is complete. E7 is optional.
+The assignment handout is kept in the project folder for reference. E1–E6 results are present. Final report/submission review remains before the deliverable is complete. E7 is optional.

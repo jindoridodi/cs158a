@@ -1,6 +1,6 @@
 # E2: Buffer size, queueing delay, and utilization
 
-Status: open
+State: complete
 
 ## Goal
 
@@ -33,7 +33,15 @@ sudo python3 run_experiments.py --exp e2 --trials 5
 
 ## Acceptance criteria
 
-- All 45 expected trials have valid raw sampler and iperf3 files under `data/e2/`.
-- The analysis uses `RTT_min` from validation, parser steady-state throughput, and the actual `--bw` value.
-- Plot axes include units; multi-trial summaries show error bars.
-- The report distinguishes predicted peak delay from the measured delay over a loss cycle and explains the utilization/delay trade-off.
+- [x] All 45 expected trials have valid raw sampler and iperf3 files under `data/e2/`.
+- [x] The analysis uses `RTT_min` from validation, parser steady-state throughput, and the actual `--bw` value.
+- [x] Plot axes include units; multi-trial summaries show error bars.
+- [x] The report distinguishes predicted peak delay from the measured delay over a loss cycle and explains the utilization/delay trade-off.
+
+## Comments
+
+Completed on 2026-12-05. Collected all 45 five-trial runs in the Linux VM
+under the documented Apple Silicon CPU conditions. Added `analysis/e2.py`,
+generated `plots/e2_buffer_delay_utilization.png`, and replaced the README
+TODO with the method, results, and interpretation. All JSON and sampler
+files parsed successfully.
