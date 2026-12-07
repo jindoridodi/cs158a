@@ -135,30 +135,61 @@ limit at one BDP, leaving little room for a deeper queue to help.
 Reno’s utilization also varied more across trials at this buffer size,
 as shown by its wider error bar.
 
-## E3. Two flows, same algorithm, different RTTs
+## E3. RTT and throughput sharing
 
-Five 60-second trials were collected for each same-algorithm pair with `--delay 10ms --delay1 40ms --buf 1`. The runner launched both flows together. Throughput is the mean of iperf3 intervals starting at or after 5 seconds. RTT is the mean `ss` RTT over each trial. Values below are mean ± sample standard deviation across five trials.
+Does a shorter RTT give a TCP flow more bandwidth when both flows use
+the same congestion-control algorithm?
 
-| Algorithm | Mean RTT snd0 (ms) | Mean RTT snd1 (ms) | Throughput snd0 / snd1 (Mbps) | RTT ratio RTT₁/RTT₀ | Throughput ratio x₀/x₁ | Final-window Jain index |
-|---|---:|---:|---:|---:|---:|---:|
-| Reno | 29.72 ± 0.32 | 90.24 ± 0.40 | 37.62 ± 1.14 / 8.53 ± 1.38 | 3.037 ± 0.029 | 4.532 ± 0.928 | 0.756 ± 0.096 |
-| CUBIC | 31.83 ± 0.83 | 92.47 ± 0.51 | 37.00 ± 2.01 / 9.37 ± 2.01 | 2.906 ± 0.061 | 4.152 ± 1.233 | 0.704 ± 0.024 |
-| BBR | 39.27 ± 0.33 | 100.28 ± 1.28 | 23.36 ± 0.44 / 21.33 ± 1.31 | 2.554 ± 0.016 | 1.098 ± 0.071 | 0.985 ± 0.014 |
+### Setup
 
-RTT ratios are below the configured propagation ratio of 4 because queueing adds delay to both flows. Reno and CUBIC give the 20 ms propagation flow about 4.5× and 4.2× the throughput, respectively. Those ratios are above the linear model's measured-RTT prediction, but much closer to it than to the squared prediction (about 9.2 for Reno and 8.4 for CUBIC). The simple model does not capture the loss and congestion-window cycles of these finite drop-tail trials. BBR's throughput is nearly even despite its measured RTT ratio of 2.55; its final five-second Jain index is 0.985. BBR also averaged about 12,589 and 11,226 retransmissions on snd0 and snd1, respectively, so throughput fairness alone does not describe the loss cost.
+We started two flows together on a shared 50 Mbps link with a one-BDP
+buffer. One flow had a 20 ms minimum RTT and the other had an 80 ms
+minimum RTT. We ran five 60-second trials each for Reno, CUBIC, and BBR.
 
-For the Jain time series, each pair's iperf intervals were aligned by their absolute start timestamps, overlap-weighted into common 0.5-second bins after warm-up, and evaluated over rolling windows of ten bins (5 seconds). Error bars show mean ± sample standard deviation across the five trials.
+We used mean TCP RTT from `ss` and mean iperf3 throughput after the first
+five seconds. For the fairness plot, we aligned the two throughput
+reports by their start timestamps and computed Jain's index over rolling
+five-second windows.
 
-![E3 throughput ratio against measured RTT ratio, with linear and squared model curves](plots/e3_rtt_throughput_ratio.png)
+- Run the experiment in the Linux VM with
+  `sudo python3 run_experiments.py --exp e3 --trials 5`.
+- Generate the plots from the saved data with `python3 -m analysis.e3`.
 
-![E3 Jain fairness over time using sliding five-second windows](plots/e3_jains_fairness.png)
+[Raw trials](data/e3/)
 
-Regenerate the plots from `project-cc/` with:
+### Expected behavior
 
-```bash
-sudo python3 run_experiments.py --exp e3 --trials 5
-python3 -m analysis.e3
-```
+A shorter RTT returns ACKs sooner and can give a flow an advantage.
+If the longer measured RTT is three times the shorter one, the linear
+model predicts a 3:1 throughput advantage for the shorter path. The
+squared model predicts 9:1.
+
+### Results
+
+![Throughput ratio versus measured RTT ratio, with both model predictions](plots/e3_rtt_throughput_ratio.png)
+
+![Jain's fairness over time in rolling five-second windows](plots/e3_jains_fairness.png)
+
+| Algorithm | RTT ratio (long / short) | Throughput ratio (short / long) | Final-window Jain index |
+|---|---:|---:|---:|
+| Reno | 3.04 ± 0.03 | 4.53 ± 0.93 | 0.756 ± 0.096 |
+| CUBIC | 2.91 ± 0.06 | 4.15 ± 1.23 | 0.704 ± 0.024 |
+| BBR | 2.55 ± 0.02 | 1.10 ± 0.07 | 0.985 ± 0.014 |
+
+Values are means ± sample standard deviation across five trials.
+
+**Reno and CUBIC.** The shorter path got more throughput, as expected.
+Queueing added delay to both paths, so the measured RTT ratios fell
+below the empty-queue ratio of four. The throughput ratios were closer
+to the linear predictions of about 3.0 and 2.9 than to the squared
+predictions of about 9.2 and 8.4. Both reference curves use RTT alone.
+Window growth and loss recovery also affect how much each flow can send,
+so the RTT ratios explain the direction of the split better than its size.
+
+**BBR.** The flows split throughput nearly evenly even though the longer
+path had about 2.55 times the measured RTT. This fits BBR's use of
+estimated delivery rate to pace traffic. The split still came with
+roughly 11,000–13,000 retransmissions per flow over a trial.
 
 ## E4. BBR vs CUBIC
 
