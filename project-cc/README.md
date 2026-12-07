@@ -300,71 +300,59 @@ estimated-rate pacing. Retransmissions rose from about 240 to 5,000
 per trial between the lowest and highest loss settings. Throughput
 stayed high even as BBR had to resend more data.
 
-## E6. Our own experiment
+## E6. Sharing a bottleneck with Reno
 
-### Design
+How evenly do one, two, or four Reno flows share a single bottleneck
+when their paths have the same minimum RTT?
 
-E6 tests how identical Reno flows share one bottleneck as the flow count
-increases. The hypothesis is that total throughput will approach the
-bottleneck goodput, average per-flow throughput will decrease roughly as
-`1/n`, and Jain's fairness index will remain close to 1 because all flows have
-the same RTT and congestion-control algorithm.
+### Setup
 
-The network settings are fixed at `--bw 50 --delay 10ms --buf 1 --loss 0`,
-with `--delay1` unset so both existing sender paths have the same RTT. The
-experiment uses the existing host pairs and does not change the topology:
+We ran five 60-second trials at each flow count on a shared 50 Mbps
+link with a one-BDP buffer and no injected loss. The one-flow case
+used one sender–receiver pair. The two-flow case used both pairs.
+The four-flow case ran two connections per pair on ports 5201 and 5202.
 
-| Flow count | Flows |
-|---:|---|
-| 1 | `snd0 → rcv0` |
-| 2 | `snd0 → rcv0`, `snd1 → rcv1` |
-| 4 | two clients from `snd0 → rcv0` and two from `snd1 → rcv1` |
+We averaged each flow's iperf3 intervals starting at five seconds.
+For each trial, we added the rates for total throughput, divided
+by the flow count for mean per-flow throughput, and used the
+individual rates to calculate Jain's fairness index.
 
-Run five 60-second trials for each flow count. Give every client a distinct
-JSON logfile under `data/e6/`, using names such as
-`e6_n4_reno_t1_f1.json`. Each JSON file contributes the mean of its iperf3
-interval throughputs beginning at 5 seconds. For each trial, calculate total
-throughput, mean per-flow throughput, and Jain's fairness index.
+- Run the experiment in the Linux VM with `sudo python3 run_e6.py`.
+- Generate the plots and print the results from the saved data with
+  `MPLBACKEND=Agg python3 -m analysis.e6`.
 
-Run the automated collection in the Linux VM with:
+[Raw trials](data/e6/)
 
-```bash
-sudo python3 run_e6.py
-```
+### Expected behavior
+
+We expected one Reno flow to use nearly all the available payload
+capacity. With more flows, we expected about the same total throughput,
+an average share that falls as `1/n`, and a Jain index close to 1 because
+the flows use the same algorithm and have the same minimum RTT.
 
 ### Results
 
-The 15 trial groups produced 35 flow JSON files, all of which parsed
-successfully. Each value below is the mean ± sample standard deviation across
-five trials. The configured bottleneck was 50 Mbps; the validation run measured
-about 47.7 Mbps of receiver goodput because of protocol overhead.
+![Total throughput by flow count](plots/e6_total_throughput.png)
 
-| Simultaneous Reno flows | Mean per-flow throughput (Mbps) | Total throughput (Mbps) | Jain's fairness index |
+![Mean per-flow throughput by flow count](plots/e6_per_flow_throughput.png)
+
+![Jain's fairness by flow count](plots/e6_fairness.png)
+
+| Reno flows | Total (Mbps) | Mean per flow (Mbps) | Jain's fairness |
 |---:|---:|---:|---:|
 | 1 | 46.90 ± 1.02 | 46.90 ± 1.02 | 1.0000 ± 0.0000 |
-| 2 | 23.57 ± 0.18 | 47.15 ± 0.36 | 0.9983 ± 0.0024 |
-| 4 | 11.77 ± 0.15 | 47.08 ± 0.60 | 0.9980 ± 0.0010 |
+| 2 | 47.15 ± 0.36 | 23.57 ± 0.18 | 0.9983 ± 0.0024 |
+| 4 | 47.08 ± 0.60 | 11.77 ± 0.15 | 0.9980 ± 0.0010 |
 
-![E6 total throughput by flow count](plots/e6_total_throughput.png)
+Values are means ± sample standard deviation across five trials.
 
-![E6 mean per-flow throughput by flow count](plots/e6_per_flow_throughput.png)
+Total throughput stayed near 47 Mbps, close to the 47.7 Mbps of
+payload throughput measured during validation. The 50 Mbps reference
+line shows the configured link rate, which includes protocol overhead.
 
-![E6 Jain fairness by flow count](plots/e6_fairness.png)
-
-The measurements support the hypothesis. Total throughput is effectively
-unchanged as the number of flows rises from one to four, indicating that one
-Reno flow already fills nearly all available goodput in this configuration.
-Mean per-flow throughput falls from 46.90 Mbps to 23.57 Mbps and 11.77 Mbps,
-close to equal divisions of the measured aggregate throughput. Jain's index
-stays above 0.998 for the multi-flow cases, consistent with very even sharing
-among equal-RTT Reno flows. These are steady-state averages; they do not show
-short-term convergence or fairness fluctuations within a trial.
-
-To regenerate the summary and figures from the project root, run:
-
-```bash
-MPLBACKEND=Agg python3 -m analysis.e6
-```
-
-This will generate total-throughput, per-flow-throughput, and fairness plots
-under `plots/`, each with labeled axes and five-trial error bars.
+With about the same total throughput in each case, doubling the flow
+count roughly halved the average rate per flow. Jain's index was about
+0.998 with two and four flows, confirming that their average shares
+were close to equal. That agrees with the hypothesis for Reno flows
+with the same minimum RTT. The fairness scores use one average rate
+per flow and can hide short periods of uneven sharing.
