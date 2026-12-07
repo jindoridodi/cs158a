@@ -82,62 +82,58 @@ full queue. A VM scheduling pause could delay packet release and then
 send a burst into the queue, explaining both the extra delay and the
 early drops. The trace does not establish that a pause occurred.
 
-## E2. Vary B / BDP
+## E2. Buffer size, delay, and utilization
 
-E2 collected five 60-second trials for each buffer and algorithm (45 trials in
-total) using `--bw 50 --delay 10ms --loss 0`. Queueing delay is the mean of
-the steady-state `ss` RTT samples from 5 to 59.5 seconds minus the measured
-validation `RTT_min = 20.0 ms`. Link utilization is each trial's steady-state
-iperf3 throughput divided by the configured bottleneck capacity, `C = 50
-Mbps`. Values are mean ± sample standard deviation across five trials.
+How does buffer size affect queueing delay and link utilization for a
+single Reno, CUBIC, or BBR flow?
 
-The predicted peak queueing delay is `B/C = buffer × RTT_min`: 2, 20, and
-80 ms for buffers of 0.1, 1, and 4 BDP. These are full-queue peak estimates;
-the measured values below average RTT over the queue's operating cycle and
-are not expected to equal the peak.
+### Setup
 
-| Buffer (BDP) | Algorithm | Mean queueing delay (ms) | Link utilization (%) | Predicted peak (ms) |
-|---:|---|---:|---:|---:|
-| 0.1 | Reno | 0.74 ± 0.17 | 50.5 ± 5.0 | 2 |
-| 0.1 | CUBIC | 0.50 ± 0.02 | 65.4 ± 2.8 | 2 |
-| 0.1 | BBR | 0.87 ± 0.05 | 92.0 ± 0.4 | 2 |
-| 1 | Reno | 10.42 ± 0.33 | 94.4 ± 0.5 | 20 |
-| 1 | CUBIC | 13.36 ± 0.82 | 94.9 ± 0.2 | 20 |
-| 1 | BBR | 11.32 ± 1.81 | 90.4 ± 1.1 | 20 |
-| 4 | Reno | 56.82 ± 3.34 | 88.3 ± 10.5 | 80 |
-| 4 | CUBIC | 64.69 ± 2.36 | 88.5 ± 4.0 | 80 |
-| 4 | BBR | 15.17 ± 3.41 | 88.0 ± 0.6 | 80 |
+We tested buffers of 0.1, 1, and 4 BDP on a 50 Mbps link, with five
+60-second trials per algorithm and buffer size. We estimated mean
+queueing delay by subtracting the validated 20.0 ms minimum RTT from
+the mean steady-state TCP RTT. We calculated utilization by dividing
+steady-state iperf3 throughput by 50 Mbps.
 
-With a 0.1-BDP queue, Reno and CUBIC use only about half to two-thirds of
-the link, while BBR reaches 92% utilization with similarly low average delay.
-At 1 BDP, Reno and CUBIC utilization rises to about 94–95%, with 10–13 ms
-mean queueing delay. Raising the buffer to 4 BDP does not improve utilization:
-all three algorithms average about 88%, while Reno and CUBIC queueing delay
-rises to 57–65 ms. BBR's mean queueing delay stays near 15 ms. Reno's 4-BDP
-utilization varies more across trials (10.5 percentage points SD); one trial
-measured 34.76 Mbps while the other four were between 45.64 and 47.02 Mbps.
-The peak estimate therefore describes the delay if the queue fills, not the
-average delay or a guarantee of higher throughput. These results show the
-buffer trade-off directly: a very shallow queue keeps delay down but can
-underutilize loss-based flows, while a much deeper queue adds delay without
-increasing measured link use.
+- Run the experiment in the Linux VM with
+  `sudo python3 run_experiments.py --exp e2 --trials 5`.
+- Generate the plot and print the results table from the saved data with
+  `python3 -m analysis.e2`.
 
-![E2 queueing delay and link utilization by buffer size, with five-trial standard-deviation error bars](plots/e2_buffer_delay_utilization.png)
+[Raw trials and CPU log](data/e2/)
 
-The runner command used to collect the five-trial sweep in the Linux VM is:
+### Expected behavior
 
-```bash
-sudo python3 run_experiments.py --exp e2 --trials 5
-```
+A full buffer takes about 2, 20, or 80 ms to drain at the three sizes.
+These are peak delay estimates. The measured mean depends on how full
+the queue stays during a trial. A shallow buffer can leave Reno and CUBIC
+with too little data in flight after a loss to keep the link busy.
+BBR's pacing should keep its mean queue shorter than theirs in a deep buffer.
 
-Raw sampler and iperf3 files are in [`data/e2/`](data/e2/), with the VM CPU
-log in `data/e2/cpu_mpstat.txt`. Kernel CPU load per core (`%sys + %irq +
-%soft`) averaged 9.9%, reached a 19.6% p99, and peaked at 28.1%; no core came
-near saturation. Regenerate the table and plot from the project root with:
+### Results
 
-```bash
-python3 -m analysis.e2
-```
+![Queueing delay and link utilization by buffer size](plots/e2_buffer_delay_utilization.png)
+
+Points are means across five trials. Error bars show one sample standard
+deviation.
+
+**Shallow buffer.** Mean queueing delay stayed below 1 ms for all three
+algorithms. Reno and CUBIC used 51% and 65% of the link. A shallow queue
+can overflow before either flow has built up enough of a window to keep
+the link busy after backing off. BBR, which paces using a bandwidth
+estimate, reached 92%.
+
+**One BDP.** Reno and CUBIC reached 94–95% utilization, with mean queueing
+delays of 10–13 ms. The extra buffer let them keep more data in flight
+through a loss and recover without leaving as much link capacity idle.
+
+**Deep buffer.** Mean queueing delay rose to 57 ms for Reno and 65 ms for
+CUBIC as the larger queue let more packets wait. BBR averaged 15 ms,
+consistent with pacing that kept the queue shorter. All three averaged
+about 88% utilization. Reno and CUBIC were already near the payload
+limit at one BDP, leaving little room for a deeper queue to help.
+Reno’s utilization also varied more across trials at this buffer size,
+as shown by its wider error bar.
 
 ## E3. Two flows, same algorithm, different RTTs
 
