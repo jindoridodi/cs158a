@@ -240,53 +240,65 @@ in flight before a loss forces it to back off. The throughput results
 show the shift in shares. The analysis leaves open how much queueing
 and which loss events drove it.
 
-## E5. Random (non-congestion) loss
+## E5. Random packet loss
 
-E5 used the validated topology with `C = 50 Mbps`, `RTT_min ≈ 20 ms`, and
-`B = 1 × BDP`. Random loss was applied only to data packets leaving `s1`
-toward `s2`. The runner completed five 60-second trials for each of Reno,
-CUBIC, and BBR at each loss setting, for 75 trials total. The percentage
-passed to `--loss` was converted to probability with `p = loss / 100`.
+How does random packet loss affect Reno, CUBIC, and BBR throughput?
+How closely does Reno follow the Mathis model?
 
-The analysis takes steady-state throughput from the iperf3 intervals beginning
-at 5 seconds. It takes MSS and smoothed RTT from the parsed data-socket
-`ss -tin` samples for each trial. The Mathis prediction is
+### Setup
+
+We ran one flow over a 50 Mbps link with a one-BDP buffer. The testbed
+randomly dropped forward data packets at rates of 0.01%, 0.1%, 0.5%,
+1%, and 2%. Each algorithm ran five 60-second trials per loss setting.
+
+We averaged iperf3 throughput after the first five seconds. For each
+trial, we took the TCP payload size (MSS) and smoothed RTT from `ss`.
+
+- Run the experiment in the Linux VM with
+  `sudo python3 run_experiments.py --exp e5 --trials 5`.
+- Generate the plot and print the results from the saved data with
+  `python3 -m analysis.e5`.
+
+[Raw trials](data/e5/)
+
+### Expected behavior
+
+Reno and CUBIC cut their congestion windows after loss, so we expected
+their throughput to fall as drops became more frequent. We expected
+BBR to be less sensitive because it paces using an estimated delivery rate.
+
+For Reno, the Mathis model predicts:
 
 ```text
-x ≈ (MSS / RTT) × sqrt(3 / (2p))
+Throughput ≈ (MSS / RTT) × sqrt(3 / (2p))
 ```
 
-with RTT in seconds, converted to Mbps and capped at the 50 Mbps bottleneck
-capacity. The figure shows five-trial standard-deviation error bars:
+Here, `p` is the loss probability as a fraction. We used MSS in bytes and
+RTT in seconds, converted the result to Mbps, and capped it at 50 Mbps.
 
-![E5 throughput under random packet loss](plots/e5_throughput.png)
+### Results
 
-| Loss (%) | p | Reno (Mbps) | CUBIC (Mbps) | BBR (Mbps) | Mathis (Mbps) |
-|---:|---:|---:|---:|---:|---:|
-| 0.01 | 0.0001 | 45.15 ± 0.48 | 47.20 ± 0.22 | 46.83 ± 0.07 | 50.00 |
-| 0.1 | 0.001 | 22.09 ± 0.69 | 20.30 ± 1.92 | 46.99 ± 0.14 | 21.92 |
-| 0.5 | 0.005 | 9.93 ± 0.41 | 8.73 ± 0.37 | 46.83 ± 0.06 | 9.65 |
-| 1 | 0.01 | 6.59 ± 0.30 | 5.92 ± 0.14 | 46.61 ± 0.05 | 6.69 |
-| 2 | 0.02 | 4.48 ± 0.13 | 3.84 ± 0.08 | 46.13 ± 0.16 | 4.61 |
+![Throughput versus random loss probability on log–log axes](plots/e5_throughput.png)
 
-Reno agrees closely with Mathis once random loss, rather than link capacity,
-limits the flow: the measured Reno values at `p = 0.001` through `0.02` are
-within about 3% of the prediction. At `p = 0.0001`, Mathis is above the link
-capacity, so the capped prediction is 50 Mbps while Reno remains below it due
-to congestion-window dynamics and the finite loss sample. CUBIC follows the
-same sharp loss-sensitive trend and is slightly below Reno at every tested
-loss rate. BBR is comparatively insensitive to random loss and remains near
-the bottleneck goodput, although its retransmission count increases markedly
-at the higher loss rates. This difference is consistent with Reno and CUBIC
-treating loss as a congestion signal, while BBR primarily estimates delivery
-rate and propagation RTT.
+Points are means across five trials. Error bars show one sample standard
+deviation.
 
-Regenerate the E5 analysis and plot from the project root with:
+**Reno.** From 0.1% to 2% loss, Reno stayed within about 3% of the Mathis
+prediction. More frequent loss left less time for its window to grow
+between cuts. At 0.01% loss, the prediction hit the 50 Mbps cap, while
+Reno averaged 45.15 Mbps. The cap is the link rate, which includes
+headers. The measured rate counts TCP payload, and Reno's window
+still fluctuates as it responds to drops.
 
-```bash
-sudo python3 run_experiments.py --exp e5 --trials 5
-python3 -m analysis.e5
-```
+**CUBIC.** Throughput fell from 47.20 to 3.84 Mbps as loss increased,
+consistent with CUBIC backing off after drops. It led Reno at the lowest
+loss setting and fell below it at the other four. The Mathis curve is
+a prediction for Reno.
+
+**BBR.** Throughput stayed near 46–47 Mbps, as expected from its
+estimated-rate pacing. Retransmissions rose from about 240 to 5,000
+per trial between the lowest and highest loss settings. Throughput
+stayed high even as BBR had to resend more data.
 
 ## E6. Our own experiment
 
