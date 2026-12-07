@@ -89,6 +89,7 @@ def run_trial(net, n, trial):
                 raise RuntimeError(f"{path}: expected Reno, got {report['cc']}")
         print(f"  n={n} trial={trial}: complete", flush=True)
     except BaseException:
+        # Remove partial logs so a failed trial cannot be mistaken for a resumable result.
         for proc in procs:
             if proc.poll() is None:
                 proc.terminate()

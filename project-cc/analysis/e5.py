@@ -55,6 +55,7 @@ def collect_trials(data_dir):
     trials = []
     for json_path in sorted(data_dir.glob("e5_*.json")):
         meta = parse_trial_name(json_path.name)
+        # Ignore files that do not match the E5 trial naming convention.
         if not meta or meta["exp"] != "e5":
             continue
         ss_path = json_path.with_name(json_path.stem + "_ss.txt")
@@ -86,6 +87,7 @@ def collect_trials(data_dir):
                 "mathis_mbps": mathis_mbps(mss, rtt, probability),
             }
         )
+    # Check the expected file count before calculating five-trial summaries.
     expected = len(LOSS_PERCENT) * len(ALGORITHMS) * 5
     if len(trials) != expected:
         raise ValueError(f"expected {expected} trials, found {len(trials)}")
@@ -150,6 +152,7 @@ def plot_summary(rows, output_path):
             capsize=3,
         )
 
+    # Mathis models Reno, so draw its prediction against Reno's loss settings only.
     reno = [row for row in rows if row["algorithm"] == "reno"]
     reno.sort(key=lambda row: row["p"])
     ax.plot(

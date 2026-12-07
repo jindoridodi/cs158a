@@ -59,6 +59,7 @@ def collect_trials(data_dir):
             raise ValueError(f"duplicate flow {meta['flow']} in {key}")
         grouped[key][meta["flow"]] = mean(steady)
 
+    # Reject partial or extra runs so every flow count has the same five trials.
     expected = {(n, trial) for n in FLOW_COUNTS for trial in range(1, TRIALS + 1)}
     if set(grouped) != expected:
         missing = sorted(expected - set(grouped))
@@ -68,6 +69,7 @@ def collect_trials(data_dir):
     trials = []
     for n, trial in sorted(grouped):
         flows = grouped[(n, trial)]
+        # A missing client would bias both aggregate throughput and fairness.
         expected_flows = set(range(1, n + 1))
         if set(flows) != expected_flows:
             raise ValueError(
