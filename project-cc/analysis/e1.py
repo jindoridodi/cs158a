@@ -82,6 +82,7 @@ def probe_rtt_starts(rows, max_cwnd=4):
     starts, inside = [], False
     for r in rows:
         low = r['cwnd'] <= max_cwnd
+        # Count only the transition into a low-cwnd run; later samples belong to the same ProbeRTT.
         if low and not inside:
             starts.append(r['t'])
         inside = low

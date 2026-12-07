@@ -38,6 +38,7 @@ def measured_rtt_min_ms(path):
     samples = [float(value) for value in re.findall(r"time=([\d.]+) ms", text)]
     if len(samples) < 2:
         raise ValueError(f"{path}: expected validation ping samples after the initial ARP reply")
+    # The first ping includes ARP resolution, not just path propagation delay.
     return min(samples[1:])
 
 
@@ -81,6 +82,7 @@ def summarize(trials):
         groups[(row["buffer"], row["algorithm"])].append(row)
     summaries = {}
     for key, rows in groups.items():
+        # Incomplete sweeps must not silently change the five-trial statistics.
         if len(rows) != len(TRIALS):
             raise ValueError(f"{key}: expected {len(TRIALS)} trials, found {len(rows)}")
         summaries[key] = {
