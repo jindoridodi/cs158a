@@ -1,6 +1,8 @@
 # TCP Congestion Control Study: Reno vs CUBIC vs BBR
 
-We measure how Reno, CUBIC and BBR behave on an emulated dumbbell network in Mininet, then compare the measurements against the models from lecture.
+We used Mininet to compare how Reno, CUBIC, and BBR use and share a
+bottleneck link. Across six experiments, we measured throughput, delay,
+and fairness and compared the results against the models from lecture.
 
 ## Environment
 
