@@ -4,26 +4,15 @@ We measure how Reno, CUBIC and BBR behave on an emulated dumbbell network in Min
 
 ## Environment
 
-| Item | Value |
+We ran the experiments in an Ubuntu VM on an Apple M5 Mac.
+
+| | Setup |
 |---|---|
-| Host machine | Apple M5, 32 GB, macOS 27.0 |
-| VM | Multipass 1.17.2, Ubuntu 26.04.1 LTS (`multipass launch --name cc --cpus 2 --memory 4G --disk 10G`) |
-| VM CPU cores / memory | 2 vCPUs / 3.8 GiB |
-| Kernel | 7.0.0-44-generic |
-| Mininet / iperf3 / Open vSwitch | 2.3.0 / 3.20 / 3.7.1 |
-| Python (VM) | 3.14.4 |
-| CPU busy loops (Apple Silicon) | one `chrt -i 0` loop per vCPU during every run |
-| Measured RTT_min (Validation ping) | 20.0 ms (min 20.00 / avg 20.06 / max 20.10 ms, first reply excluded) |
+| Host | Apple M5, 32 GB RAM, macOS 27.0 |
+| VM | Multipass 1.17.2, Ubuntu 26.04.1 LTS, 2 vCPUs, 4 GB allocated RAM, 10 GB disk |
+| Software | Linux 7.0.0-44-generic, Python 3.14.4, Mininet 2.3.0, iperf3 3.20, Open vSwitch 3.7.1 |
 
-Trials ran inside the Linux VM from `~/project-cc`. On Apple Silicon, keep one low-priority busy loop per VM vCPU running in a second shell during experiments:
-
-```bash
-for i in $(seq $(nproc)); do chrt -i 0 sh -c 'while :; do :; done' & done
-```
-
-Raw trials are stored in `data/e1/` through `data/e6/` and follow the pattern
-`<experiment>_<setting>_<algorithm>_t<trial>`, with sender/flow suffixes where
-needed. Each analysis script writes its plots under `plots/`.
+We ran one low-priority busy loop per vCPU during data collection. Raw trial data is in `data/e1/` through `data/e6/`, and figures are in `plots/`.
 
 ## E1. Single flow, cwnd(t)
 
