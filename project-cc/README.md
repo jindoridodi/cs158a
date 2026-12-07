@@ -12,9 +12,69 @@ We ran the experiments in an Ubuntu VM on an Apple M5 Mac.
 |---|---|
 | Host | Apple M5, 32 GB RAM, macOS 27.0 |
 | VM | Multipass 1.17.2, Ubuntu 26.04.1 LTS, 2 vCPUs, 4 GB allocated RAM, 10 GB disk |
-| Software | Linux 7.0.0-44-generic, Python 3.14.4, Mininet 2.3.0, iperf3 3.20, Open vSwitch 3.7.1 |
+| Software | Linux 7.0.0-44-generic (E2 was collected on 7.0.0-43-generic), Python 3.14.4, Mininet 2.3.0, iperf3 3.20, Open vSwitch 3.7.1 |
 
 We ran one low-priority busy loop per vCPU during data collection. Raw trial data is in `data/e1/` through `data/e6/`, and figures are in `plots/`.
+
+### Running the experiments
+
+Create the VM on the Mac and share the project folder into it:
+
+```bash
+multipass launch --name cc --cpus 2 --memory 4G --disk 10G
+multipass mount . cc:/home/ubuntu/project-cc
+multipass shell cc
+```
+
+Inside the VM, install the tools and load BBR:
+
+```bash
+sudo apt update && sudo apt install mininet openvswitch-switch iperf3 ethtool sysstat python3-matplotlib python3-numpy
+sudo modprobe tcp_bbr
+sysctl net.ipv4.tcp_available_congestion_control   # should list reno cubic bbr
+```
+
+On Apple Silicon, leave the busy loops running in a second VM shell
+during every run:
+
+```bash
+for i in $(seq $(nproc)); do chrt -i 0 sh -c 'while :; do :; done' & done
+```
+
+Run every command from `~/project-cc`. Each experiment section below
+gives its run and analysis commands. If a run crashes, clean up with
+`sudo mn -c && sudo pkill iperf3`.
+
+## Validation
+
+Before the experiments, we checked the default topology: a 50 Mbps
+bottleneck, 10 ms access-link delay (20 ms minimum RTT), and a one-BDP
+buffer of 83 packets.
+
+- Run the checks in the Linux VM with
+  `sudo python3 run_experiments.py --exp validation`.
+
+[Raw output](data/validation/)
+
+| Check | Expected | Measured |
+|---|---|---|
+| `tc qdisc show dev s1-eth1` | htb rate limit with netem `limit 83` | netem `limit 83` under htb |
+| `ping -c 10`, first reply excluded | about 20 ms, nearly constant | 20.00 / 20.06 / 20.10 ms (min / avg / max) |
+| 30 s `iperf3 -C cubic`, receiver | about 47–48 Mbps | 47.7 Mbps |
+
+**Buffer.** The netem queue holds at most 83 packets, matching one
+BDP. The delay is on the access links, so packets in flight on those
+links do not take up space in the bottleneck queue.
+
+**Minimum RTT.** After the first ping, every reply was within 0.1 ms of
+20 ms. The first reply took 40.2 ms because it also waited for ARP. We
+use 20.0 ms as the minimum RTT when estimating queueing delay.
+
+**Throughput.** The 50 Mbps limit counts whole Ethernet frames. Each
+1514-byte frame carries 1448 bytes of TCP payload, after the Ethernet,
+IP, and TCP headers and the TCP timestamp option. The highest possible
+payload rate is therefore 50 × 1448 / 1514 ≈ 47.8 Mbps, and we measured
+47.7 Mbps.
 
 ## E1. Single-flow congestion control
 

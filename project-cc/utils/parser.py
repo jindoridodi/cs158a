@@ -158,7 +158,9 @@ def parse_iperf_json(filepath, warmup_s=5.0):
                      (intervals[*].sum.bits_per_second, sender side)
         x            steady-state throughput, Mbps: mean of the intervals
                      whose start is >= warmup_s (skips slow start)
-        retransmits  end.sum_sent.retransmits
+        retx         list of per-interval retransmits (intervals[*].sum.retransmits)
+        retransmits  end.sum_sent.retransmits (whole run)
+        retransmits_steady  retransmits in intervals starting at >= warmup_s
         rcv_mbps     end.sum_received.bits_per_second in Mbps (receiver line)
         cc           congestion control reported by iperf3, if present
 
@@ -170,7 +172,7 @@ def parse_iperf_json(filepath, warmup_s=5.0):
     if 'error' in d:
         raise ValueError(f'{filepath}: iperf3 error: {d["error"]}')
 
-    t, t_end, mbps = [], [], []
+    t, t_end, mbps, retx = [], [], [], []
     for iv in d.get('intervals', []):
         s = iv['sum']
         if s.get('omitted'):
@@ -178,6 +180,7 @@ def parse_iperf_json(filepath, warmup_s=5.0):
         t.append(s['start'])
         t_end.append(s['end'])
         mbps.append(s['bits_per_second'] / 1e6)
+        retx.append(s.get('retransmits', 0))
 
     steady = [m for start, m in zip(t, mbps) if start >= warmup_s]
     if not steady:
@@ -191,10 +194,11 @@ def parse_iperf_json(filepath, warmup_s=5.0):
     elif stamp.get('timesecs') is not None:
         start_ts = float(stamp['timesecs'])
     return dict(
-        t=t, t_end=t_end, mbps=mbps,
+        t=t, t_end=t_end, mbps=mbps, retx=retx,
         start_ts=start_ts,
         x=statistics.fmean(steady),
         retransmits=end.get('sum_sent', {}).get('retransmits'),
+        retransmits_steady=sum(r for start, r in zip(t, retx) if start >= warmup_s),
         rcv_mbps=end.get('sum_received', {}).get('bits_per_second', 0) / 1e6,
         cc=end.get('sender_tcp_congestion'),
     )
