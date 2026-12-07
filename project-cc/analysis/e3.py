@@ -67,6 +67,7 @@ def main():
 
     fig, ax = plt.subplots(figsize=(8, 5), layout='constrained')
     for alg, rows in results.items():
+        # Use only the shared duration so every plotted time point includes all five trials.
         length = min(len(r['jain']) for r in rows)
         times = [statistics.fmean(r['jain_t'][i] for r in rows) for i in range(length)]
         means, stds = zip(*(mean_std(r['jain'][i] for r in rows) for i in range(length)))

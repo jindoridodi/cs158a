@@ -18,6 +18,7 @@ def main():
             bbr = load_flow('e4', setting, 'bbr', trial, 'snd0')['json']['x']
             cubic = load_flow('e4', setting, 'cubic', trial, 'snd1')['json']['x']
             total = bbr + cubic
+            # Normalize within each trial before summarizing, so high-throughput trials do not dominate.
             results[buf].append(dict(bbr=bbr / total, cubic=cubic / total,
                                      jain=jain(bbr, cubic)))
         rows = results[buf]

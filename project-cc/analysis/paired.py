@@ -36,6 +36,7 @@ def load_flow(exp, setting, alg, trial, flow):
 def align_throughput(flow0, flow1, interval_s=0.5, warmup_s=5.0):
     """Rebin both iperf traces on common absolute-time bins by overlap."""
     a, b = flow0['json'], flow1['json']
+    # Start after both flows have begun, and stop with the first one to end.
     origin = max(a['start_ts'], b['start_ts'])
     start = origin + warmup_s
     end = min(a['start_ts'] + a['t_end'][-1], b['start_ts'] + b['t_end'][-1])
@@ -45,6 +46,7 @@ def align_throughput(flow0, flow1, interval_s=0.5, warmup_s=5.0):
 
     def average_in_bin(result, bin_start, bin_end):
         weighted, covered = 0.0, 0.0
+        # iperf intervals may straddle bin edges; weight each rate by its overlap.
         for left, right, mbps in zip(result['t'], result['t_end'], result['mbps']):
             overlap = max(0.0, min(bin_end, result['start_ts'] + right)
                           - max(bin_start, result['start_ts'] + left))
