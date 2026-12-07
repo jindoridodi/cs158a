@@ -191,26 +191,54 @@ path had about 2.55 times the measured RTT. This fits BBR's use of
 estimated delivery rate to pace traffic. The split still came with
 roughly 11,000–13,000 retransmissions per flow over a trial.
 
-## E4. BBR vs CUBIC
+## E4. BBR versus CUBIC
 
-Five 60-second paired trials were collected at each buffer size with BBR on snd0 and CUBIC on snd1. Throughput is the mean of iperf3 intervals starting at or after 5 seconds. Shares and Jain's index were calculated per trial from those two steady-state throughputs. Values are mean ± sample standard deviation across five trials.
+How does buffer size affect the way BBR and CUBIC share a bottleneck?
 
-| Buffer (BDP) | BBR share | CUBIC share | Jain's fairness index |
+### Setup
+
+We ran BBR on `snd0` and CUBIC on `snd1` at the same time. Both flows
+had the same minimum RTT and shared a 50 Mbps link. We ran five
+60-second trials at each buffer size: 0.1, 1, and 4 BDP.
+
+For each trial, we averaged each flow's iperf3 throughput after the
+first five seconds. We divided each rate by the combined throughput
+to get its share and calculated Jain's fairness from the two rates.
+
+- Run the experiment in the Linux VM with
+  `sudo python3 run_experiments.py --exp e4 --trials 5`.
+- Generate the plot and print the results from the saved data with
+  `python3 -m analysis.e4`.
+
+[Raw trials](data/e4/)
+
+### Expected behavior
+
+We expected BBR to take a larger share with a shallow buffer. A small
+queue can overflow during bursts, and CUBIC cuts its window in response
+to loss. A deeper buffer gives CUBIC more room to grow before the queue
+overflows, so we expected its share to rise.
+
+### Results
+
+![Throughput shares and Jain's fairness by buffer size](plots/e4_buffer_shares_fairness.png)
+
+| Buffer (BDP) | BBR share | CUBIC share | Jain's fairness |
 |---:|---:|---:|---:|
-| 0.1 | 0.972 ± 0.003 | 0.028 ± 0.003 | 0.529 ± 0.003 |
-| 1 | 0.913 ± 0.007 | 0.087 ± 0.007 | 0.594 ± 0.008 |
-| 4 | 0.433 ± 0.054 | 0.567 ± 0.054 | 0.974 ± 0.023 |
+| 0.1 | 97.2% | 2.8% | 0.529 |
+| 1 | 91.3% | 8.7% | 0.594 |
+| 4 | 43.3% | 56.7% | 0.974 |
 
-BBR took nearly all throughput with shallow and standard buffers. At 4 × BDP, CUBIC's mean share rose to 56.7%, a modest lead, and fairness increased to 0.974. This matches the predicted direction for deep buffers. The measurements show that the buffer setting changes the share under this topology and kernel; E4 measures throughput share and fairness, not queue occupancy, so it does not isolate the queue dynamics causing the shift.
+The table shows means across five trials. Plot error bars show one
+sample standard deviation.
 
-![E4 BBR and CUBIC throughput shares and Jain fairness across bottleneck buffer sizes](plots/e4_buffer_shares_fairness.png)
-
-Regenerate the plot from `project-cc/` with:
-
-```bash
-sudo python3 run_experiments.py --exp e4 --trials 5
-python3 -m analysis.e4
-```
+BBR took most of the throughput at 0.1 and 1 BDP. At 4 BDP, CUBIC
+pulled slightly ahead, and the split was much closer to even. That
+matches the expected direction. A deeper queue can absorb bursts that
+would overflow a shallow queue, giving CUBIC more room to keep data
+in flight before a loss forces it to back off. The throughput results
+show the shift in shares. The analysis leaves open how much queueing
+and which loss events drove it.
 
 ## E5. Random (non-congestion) loss
 
