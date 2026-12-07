@@ -14,72 +14,73 @@ We ran the experiments in an Ubuntu VM on an Apple M5 Mac.
 
 We ran one low-priority busy loop per vCPU during data collection. Raw trial data is in `data/e1/` through `data/e6/`, and figures are in `plots/`.
 
-## E1. Single flow, cwnd(t)
+## E1. Single-flow congestion control
 
-**Setup.** One flow, snd0 → rcv0, `--bw 50 --delay 10ms --buf 1`: RTT_min = 20 ms, BDP = 83 packets, B = 83 packets. Five 60 s trials per algorithm, run 2026-12-05.
-- Run: `sudo python3 run_experiments.py --exp e1 --trials 5`
-- Plots: `python3 -m analysis.e1` writes [`plots/e1_cwnd.png`](plots/e1_cwnd.png), [`plots/e1_cwnd_zoom.png`](plots/e1_cwnd_zoom.png) and [`plots/e1_summary.md`](plots/e1_summary.md).
-- Raw data: [`data/e1/`](data/e1/). The CPU log and run log are in the same folder.
+How does the congestion window change when Reno, CUBIC, or BBR has the
+bottleneck to itself?
 
-![E1 cwnd over the full 60 s](plots/e1_cwnd.png)
+### Setup
 
-![E1 close-ups with model curves](plots/e1_cwnd_zoom.png)
+We ran one flow over a 50 Mbps link with a 20 ms minimum RTT and a
+one-BDP buffer (83 packets). Each algorithm ran five 60-second trials.
+We used `ss` to record the congestion window (`cwnd`) and iperf3 to
+measure throughput.
 
-The close-ups overlay the models, each restarted at every measured loss:
-- **Reno:** +1 packet per RTT, with RTT(W) = RTT_min · max(1, W/BDP).
-- **CUBIC:** the Linux rule max(cubic curve, TCP-friendly Reno estimate). The dotted line in the first epoch is the pure cubic curve on its own.
-- **BBR:** the dashed line is BBR's own estimate 2 × BtlBw × RTprop, computed from the `bbr:(bw, mrtt)` fields in `ss`. Because B = 1 BDP, it sits exactly on the BDP + B line.
+- Run the experiment in the Linux VM with
+  `sudo python3 run_experiments.py --exp e1 --trials 5`.
+- Generate the plots and summary from the saved data with
+  `python3 -m analysis.e1`.
 
-| Metric (steady state, 5 s ≤ t < 59.5 s) | Reno | CUBIC | BBR | Model |
-|---|---|---|---|---|
-| Throughput x (Mbps) | 47.3 ± 0.6 | 47.6 ± 0.1 | 46.7 ± 0.1 | ≤ 47.8 (BBR 46.8) |
-| Retransmits, whole 60 s run | 281 ± 73 | 159 ± 77 | 217 ± 3 | – |
-| … of which in the first 5 s (slow start / STARTUP) | 183 ± 27 | 20 ± 21 | 215 ± 1 | – |
-| … of which in steady state | 98 ± 49 | 139 ± 74 | 2 ± 4 | – |
-| Loss events per minute | 23.8 ± 1.0 | 19.6 ± 0.9 | n/a | – |
-| Median cwnd at loss (pkts) | 166 ± 0 | 166 ± 0 | n/a | BDP + B = 166 |
-| Losses at BDP + B (within 5 pkts, %) | 85 ± 19 | 80 ± 11 | n/a | 100 |
-| cwnd after / before loss | 0.50 ± 0.00 | 0.70 ± 0.01 | n/a | Reno 0.5, CUBIC 0.7 |
-| Median sawtooth period (s) | 2.57 ± 0.07 | 3.44 ± 0.00 | n/a | Reno 2.47, CUBIC 3.31 (cubic curve alone: 5.00) |
-| Mean cwnd (pkts) | 127 ± 3 | 143 ± 3 | 186 ± 1 | – |
-| Mean smoothed RTT (ms) | 30.6 ± 0.5 | 34.4 ± 0.6 | 24.4 ± 0.4 | 20 … 40 |
-| Samples with RTT > RTT_min + B/C + 1 ms (%) | 0.3 ± 0.5 | 0.2 ± 0.2 | 0.1 ± 0.2 | 0 (physically impossible) |
-| ProbeRTT interval (s) | – | – | 10.3 ± 0.0 | ≈ 10 |
-| `ss` sample spacing (ms) | 23.7 ± 0.9 | 24.5 ± 0.2 | 23.5 ± 0.7 | 10–20 (handout) |
+[Raw trials](data/e1/) · [Full results](plots/e1_summary.md)
 
-| BBR pacing_gain | Share of steady-state samples | ProbeBW design |
-|---|---|---|
-| 0.75 | 12.2 % | 1/8 = 12.5 % |
-| 1 | 74.6 % | 6/8 = 75 % |
-| 1.25 | 13.2 % | 1/8 = 12.5 % |
+### Expected behavior
 
-All values are mean ± std over 5 trials. A loss event is a cwnd drop of ≥ 15 % within 0.3 s. Kernel CPU load per core (`%sys + %irq + %soft`) averaged 7.7 % and never exceeded 19.5 %, so the VM's CPU was not the bottleneck.
+Reno should add about one packet to its window per RTT and halve the
+window after a loss. CUBIC should keep about 70% of its window after a
+loss. We compare its growth with the cubic curve alone and with the
+TCP-friendly adjustment used by Linux. BBR should vary its pacing
+during ProbeBW and briefly reduce its window during ProbeRTT.
 
-### Reno: AIMD sawtooth, as predicted
+### Results
 
-- **Where the sawtooth sits.** cwnd climbs to exactly BDP + B = 166 packets, the point where the 83-packet queue overflows. It then halves to exactly 83 = BDP (median ratio 0.50). Because the trough equals the BDP, the pipe never empties and the link stays busy through every loss. That is why B = BDP is the classic buffer size for one Reno flow: x = 47.3 Mbps, essentially the 47.8 Mbps maximum goodput.
-- **Why the teeth curve.** Reno adds one packet per RTT, but RTT grows from 20 ms (empty queue) to 40 ms (full queue) as cwnd rises. So the growth per second halves over each tooth. The model with RTT(W) = RTT_min · max(1, W/BDP) reproduces the curve and predicts a 2.47 s period. The measured median is 2.57 s, about 4 % longer. Part of the gap is that real RTTs run slightly above the model: the base RTT in `ss` is 20.2–20.3 ms, not 20.0 ms, and each queued packet occupies 1514 B of link time, not 1500 B.
-- **Slow-start overshoot.** At t ≈ 0.3 s cwnd reaches ~310, about 2 × (BDP + B). Slow start doubles cwnd every RTT, and the first loss signal arrives one RTT after the queue overflows. By then cwnd has doubled once more. This one burst causes 183 of Reno's 281 retransmits. In steady state a normal tooth costs 1–2 retransmits (the per-interval counts in the JSON); the occasional larger bursts come from the timing artifact described below.
+![Congestion window over the full 60-second trial](plots/e1_cwnd.png)
 
-### CUBIC: the TCP-friendly region dominates on this path
+![Close-ups of congestion windows and model curves](plots/e1_cwnd_zoom.png)
 
-- **Decrease.** After each loss, cwnd drops to exactly 0.70 × W_max (β = 0.7). The trough (116 packets) stays above the BDP, so the link stays full: x = 47.6 Mbps.
-- **The cubic curve does not set the shape here.** With W_max = 166, K = ∛(166 · 0.3 / 0.4) = 5.0 s. If the cubic curve alone drove cwnd, the period would be 5 s, with a visible plateau near W_max. The measured period is 3.44 s, and most teeth look like Reno's. The reason is that Linux CUBIC also tracks a "TCP-friendly" estimate of what Reno would have, growing 3(1 − β)/(1 + β) ≈ 0.53 packets per RTT, and uses whichever is larger. On a short path with a small BDP, the Reno estimate wins: it gains 50 packets in about 95 RTTs (~3 s), before the cubic curve does (5 s). CUBIC was designed for long, fat paths, where the cubic term takes over.
-- **Model fit.** The combined model, restarted at each loss, follows most epochs within a few packets (2nd and 3rd epochs of the close-up). It predicts a 3.31 s period: measured is 4 % longer, the same offset as Reno. Some epochs grow more slowly than the model. The first epoch in the close-up is one; it started with a second drop to 106 packets during recovery. We have not pinned down the cause. Candidates include CUBIC's fast convergence, which lowers W_max after a loss below the previous peak, and the effect of the double drop on the TCP-friendly estimate.
-- **Higher delay than Reno.** CUBIC backs off less (β = 0.7 vs 0.5), so its queue never drains as far. Mean RTT is 34.4 ms vs Reno's 30.6 ms, which matches the sawtooth model's mean queueing delay (14.4 ms vs 11.2 ms; see E2).
-- **Gentle slow start.** CUBIC had only 20 retransmits in the first 5 s, against Reno's 183. The likely reason is HyStart, which Linux enables for CUBIC: it ends slow start when it sees RTT start to rise, before the queue overflows. The full-trace figure shows CUBIC topping out at ~170 packets, not ~310.
+| Algorithm | Throughput (Mbps) | Mean TCP RTT (ms) |
+|---|---:|---:|
+| Reno | 47.3 ± 0.6 | 30.6 ± 0.5 |
+| CUBIC | 47.6 ± 0.1 | 34.4 ± 0.6 |
+| BBR | 46.7 ± 0.1 | 24.4 ± 0.4 |
 
-### BBR: ProbeBW gain cycling and ProbeRTT
+Values are steady-state means ± sample standard deviation across five trials.
 
-- **The cwnd plateau is a cap, not the operating point.** BBR holds cwnd near 186 packets. That is 2 × BtlBw × RTprop = 166 (the dashed estimate, from BBR's own `bw` ≈ 48 Mbps and `mrtt` = 20 ms) plus some extra room. Linux adds a small quantization budget and an allowance for ACK aggregation on top. BBR's rate is set by pacing at gain × BtlBw, not by cwnd. So the amount of data in flight stays close to one BDP, and the queue stays short: mean RTT is 24.4 ms, a ~4 ms standing queue (about 18 packets). Reno and CUBIC average 10.6 and 14.4 ms.
-- **ProbeBW gain cycling.** The sampled `pacing_gain` values are 1.25 / 0.75 / 1 in 13.2 / 12.2 / 74.6 % of samples. That matches the 8-phase cycle's 1/8, 1/8, 6/8. Each phase lasts one RTprop (~20 ms), about the `ss` sample spacing (23.5 ms). So the cycle cannot be followed phase by phase in the time trace (aliasing), only in these proportions.
-- **ProbeRTT.** cwnd drops to 4 packets for ~0.2 s every 10.3 ± 0.0 s. That is the 10 s min-RTT expiry plus the time to run ProbeRTT itself. The link is nearly idle during those dips: (0.2 s + 1 RTT) / 10 s ≈ 2.2 %. That accounts for BBR's lower throughput: 46.7 Mbps measured vs 47.8 × (1 − 0.022) = 46.8 Mbps predicted.
-- **Loss is not BBR's signal.** 215 of BBR's 217 retransmits happen in the first 5 s. STARTUP paces at gain 2.89 until the bandwidth estimate stops growing, which overfills the 83-packet buffer once. Over the ~55 s of steady state, BBR had 2 ± 4 retransmits; Reno had 98 and CUBIC 139.
+**Reno.** The window usually climbed to about 166 packets, the BDP plus
+the buffer, then halved to about 83. That left enough data in flight to
+keep the link busy. The sawtooth lasted 2.57 s versus 2.47 s in the model.
+TCP's baseline RTT was slightly above 20 ms, so Reno had fewer round
+trips per second in which to grow its window.
 
-### Deviations and artifacts
+**CUBIC.** The window fell to about 70% of its peak after loss, as
+expected. It backed off less than Reno and left more data waiting in
+the queue, which helps explain the higher RTT. Its 3.44 s cycle was
+much closer to the model with TCP-friendly growth (3.31 s) than to
+the cubic curve alone (5.00 s). One close-up shows a second window
+drop during recovery, an event the single-drop model does not capture.
 
-- **Early losses (VM timing).** 15–20 % of Reno and CUBIC losses happen below BDP + B, in clusters. Reno trial 3 had many between t = 20 and 47 s, which lowered its throughput to 46.4 Mbps and raised its retransmits to 388. Just before those losses, smoothed RTT jumps to 45–58 ms. A single flow at B = 1 BDP can see at most RTT_min + B/C ≈ 40 ms, so the extra delay is not queueing. It comes from the VM pausing (likely the macOS host scheduling the VM's vCPUs), which delays netem's timers. Packets then get released in bursts and overflow the queue before cwnd reaches BDP + B. The guest's kernel CPU load was below 20 % throughout, so the pauses were not caused by load inside the VM. We report medians for the per-loss metrics so these events don't distort the typical behavior, and the table counts the impossible-RTT samples (0.1–0.3 %) so the artifact stays visible.
-- **Sample spacing.** `ss` samples arrive every ~23.5 ms, not 10–20 ms: each sample forks `date` and `ss` on a 2-vCPU VM. That is still ~110 samples per Reno tooth, enough to resolve the sawtooth, but too coarse for BBR's 20 ms gain phases.
+**BBR.** BBR paced its sending and had the lowest mean RTT. Its sampled
+pacing gains were close to the expected ProbeBW proportions. The roughly
+24 ms sampling interval was too long to resolve individual phases.
+ProbeRTT reduced the window to four packets about every 10.3 s, as
+expected. Accounting for those brief dips gives a throughput estimate
+of 46.8 Mbps, close to the measured 46.7 Mbps.
+
+**Timing artifacts.** Some Reno and CUBIC window drops occurred below
+the predicted 166-packet threshold. The saved trace from one Reno trial
+shows RTT spikes to 45–58 ms, above the roughly 40 ms expected with a
+full queue. A VM scheduling pause could delay packet release and then
+send a burst into the queue, explaining both the extra delay and the
+early drops. The trace does not establish that a pause occurred.
 
 ## E2. Vary B / BDP
 
